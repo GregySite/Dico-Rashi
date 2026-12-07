@@ -221,6 +221,28 @@
       color: var(--muted);
       font-size: 1.05rem;
     }
+    .suggestions {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+    }
+    .suggestions.open { display: flex; }
+    .suggestions .sugg-label { font-size: 0.9rem; color: var(--accent); font-weight: 600; }
+    .sugg-chip {
+      border-radius: 999px;
+      padding: 4px 12px;
+      background: #fff;
+      border-color: #fcd34d;
+      font-size: 1rem;
+    }
+    .sugg-chip.he { font-family: "Frank Ruhl Libre", serif; font-size: 1.15rem; }
+    .sugg-chip small { color: var(--muted); font-size: 0.75rem; margin-inline-start: 4px; }
     .more-btn { align-self: center; margin: 10px 0; padding: 10px 22px; }
 
     footer {
@@ -271,6 +293,8 @@
       </div>
     </div>
   </div>
+
+  <div id="suggestions" class="suggestions" aria-live="polite"></div>
 
   <div id="resultsContainer" class="results">
     <div class="loader">Chargement des gloses depuis Sefaria…</div>
@@ -351,6 +375,7 @@
   const searchInput = $('searchInput');
   const resultsContainer = $('resultsContainer');
   const statsText = $('statsText');
+  const suggestionsBox = $('suggestions');
   const toggleKeyboardBtn = $('toggleKeyboardBtn');
   const scriptSquareBtn = $('scriptSquareBtn');
   const scriptRashiBtn = $('scriptRashiBtn');
@@ -498,6 +523,7 @@
         : await fetchBook(ref);
       if (token !== loadToken) return; // un autre livre a été choisi entre-temps
       currentEntries = entries;
+      buildVocabulary();
       filterEntries();
     } catch (err) {
       if (token !== loadToken) return;
@@ -553,20 +579,112 @@
     }
   }
 
+  // ---------- Mots proches (recherche approximative) ----------
+  // Forme « souple » : sans nikoud/accents, lettres finales → normales,
+  // sans ו/י (écriture pleine/défective) ni guillemets, et pour le latin
+  // quelques équivalences fréquentes en ancien français.
+  const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+  const loose = w => normalize(w)
+    .replace(/[ךםןףץ]/g, c => FINALS[c])
+    .replace(/[וי"'\-\s]/g, '')
+    .replace(/y/g, 'i').replace(/ph/g, 'f').replace(/qu/g, 'k').replace(/[cq]/g, 'k')
+    .replace(/w/g, 'v').replace(/z/g, 's').replace(/(.)\1+/g, '$1');
+
+  let vocabulary = []; // { word, key, count, he }
+
+  function buildVocabulary() {
+    const map = new Map();
+    for (const e of currentEntries) {
+      for (const w of [e.dibour, e.laazFr, e.laazHe]) {
+        if (!w) continue;
+        const word = w.trim();
+        const key = loose(word);
+        if (key.length < 2) continue;
+        const id = normalize(word);
+        const v = map.get(id);
+        if (v) v.count++;
+        else map.set(id, { word, key, count: 1, he: /[\u0590-\u05FF]/.test(word) });
+      }
+    }
+    vocabulary = [...map.values()];
+  }
+
+  // Distance de Levenshtein avec arrêt anticipé au-delà de max.
+  function distance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let rowMin = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < rowMin) rowMin = cur[j];
+      }
+      if (rowMin > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function findSimilar(rawQuery, limit = 10) {
+    const qn = normalize(rawQuery);
+    const qk = loose(rawQuery);
+    if (qk.length < 2) return [];
+    const max = qk.length <= 3 ? 1 : qk.length <= 6 ? 2 : 3;
+    const out = [];
+    for (const v of vocabulary) {
+      if (normalize(v.word).includes(qn)) continue; // déjà dans les résultats exacts
+      let d = distance(qk, v.key, max);
+      // Comparaison aussi avec le début du mot (saisie partielle).
+      if (d > max && v.key.length > qk.length) {
+        d = Math.min(d, distance(qk, v.key.slice(0, qk.length), max) + 0.5);
+      }
+      if (d <= max) out.push({ ...v, d });
+    }
+    out.sort((a, b) => a.d - b.d || b.count - a.count);
+    return out.slice(0, limit);
+  }
+
+  function renderSuggestions(rawQuery) {
+    const list = rawQuery.trim() ? findSimilar(rawQuery.trim()) : [];
+    if (!list.length) {
+      suggestionsBox.classList.remove('open');
+      suggestionsBox.innerHTML = '';
+      return 0;
+    }
+    suggestionsBox.innerHTML = '<span class="sugg-label">Mots proches :</span>' +
+      list.map(v => `<button type="button" class="sugg-chip${v.he ? ' he' : ''}" data-word="${escapeHtml(v.word)}"
+        ${v.he ? 'dir="rtl"' : ''}>${escapeHtml(v.word)}${v.count > 1 ? `<small>×${v.count}</small>` : ''}</button>`).join('');
+    suggestionsBox.classList.add('open');
+    return list.length;
+  }
+
+  suggestionsBox.addEventListener('click', ev => {
+    const btn = ev.target.closest('.sugg-chip');
+    if (!btn) return;
+    searchInput.value = btn.dataset.word;
+    filterEntries();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
   function filterEntries() {
-    const q = normalize(searchInput.value.trim());
+    const raw = searchInput.value.trim();
+    const q = normalize(raw);
     filtered = q ? currentEntries.filter(e => e.search.includes(q)) : currentEntries;
     statsText.textContent = q
       ? `${filtered.length} résultat(s) sur ${currentEntries.length}`
       : `${currentEntries.length} entrée(s)`;
+    const nSugg = renderSuggestions(raw);
     resultsContainer.innerHTML = '';
     shown = 0;
+    saveState();
     if (filtered.length === 0) {
-      resultsContainer.innerHTML = '<div class="loader">Aucun résultat pour cette recherche.</div>';
+      resultsContainer.innerHTML = nSugg
+        ? '<div class="loader">Aucun résultat exact — essayez un des mots proches ci-dessus.</div>'
+        : '<div class="loader">Aucun résultat pour cette recherche.</div>';
       return;
     }
     renderMore();
-    saveState();
   }
 
   // ---------- État dans l'URL (#livre|recherche) ----------
