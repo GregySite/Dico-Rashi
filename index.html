@@ -85,7 +85,25 @@
       flex-wrap: wrap;
       gap: 10px;
     }
-    .toolbar .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .search-group { display: flex; flex: 1; min-width: 220px; gap: 0; }
+    .search-group input[type="search"] {
+      flex: 1; min-width: 0;
+      border-top-right-radius: 0; border-bottom-right-radius: 0;
+    }
+    .search-group button {
+      border-radius: 0 8px 8px 0;
+      border-left: none;
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+
+    .script-switch { display: inline-flex; align-items: center; gap: 0; }
+    .switch-label { white-space: nowrap; font-size: 0.85rem; color: var(--muted); margin-inline-end: 8px; }
+    .script-switch button { border-radius: 0; padding: 6px 14px; white-space: nowrap; }
+    .script-switch button:first-of-type { border-radius: 6px 0 0 6px; }
+    .script-switch button:last-of-type { border-radius: 0 6px 6px 0; border-left: none; }
+    #scriptSquareBtn { font-family: "Frank Ruhl Libre", system-ui, serif; }
+    #scriptRashiBtn { font-family: "Noto Rashi Hebrew", system-ui, sans-serif; }
 
     button {
       padding: 8px 14px;
@@ -218,7 +236,7 @@
       header { padding: 16px; }
       header h1 { font-size: 1.5rem; }
       .controls { padding: 14px; position: static; }
-      select, input[type="search"] { width: 100%; min-width: 0; }
+      select, .search-group { width: 100%; min-width: 0; }
       .entry-body { grid-template-columns: 1fr; }
       .laaz-fr { justify-self: end; }
     }
@@ -235,19 +253,23 @@
   <div class="controls">
     <div class="top-bar">
       <select id="bookSelect" aria-label="Livre"></select>
-      <input type="search" id="searchInput" autocomplete="off"
-             placeholder="Rechercher : mot hébreu, vieux français, référence…" aria-label="Recherche">
-    </div>
-
-    <div class="toolbar">
-      <div class="btns">
-        <button id="toggleKeyboardBtn" type="button">⌨️ Clavier hébreu</button>
-        <button id="toggleRashiFontBtn" type="button">📜 Écriture Rachi</button>
+      <div class="search-group">
+        <input type="search" id="searchInput" autocomplete="off"
+               placeholder="Rechercher : mot hébreu, vieux français, référence…" aria-label="Recherche">
+        <button id="toggleKeyboardBtn" type="button" title="Clavier hébreu" aria-label="Clavier hébreu">⌨️ א</button>
       </div>
-      <span class="stats" id="statsText" aria-live="polite">Chargement…</span>
     </div>
 
     <div class="hebrew-keyboard" id="hebrewKeyboard"></div>
+
+    <div class="toolbar">
+      <span class="stats" id="statsText" aria-live="polite">Chargement…</span>
+      <div class="script-switch" role="group" aria-label="Écriture des résultats">
+        <span class="switch-label">Écriture :</span>
+        <button id="scriptSquareBtn" type="button" class="active">Carrée</button>
+        <button id="scriptRashiBtn" type="button">Rachi</button>
+      </div>
+    </div>
   </div>
 
   <div id="resultsContainer" class="results">
@@ -330,7 +352,8 @@
   const resultsContainer = $('resultsContainer');
   const statsText = $('statsText');
   const toggleKeyboardBtn = $('toggleKeyboardBtn');
-  const toggleRashiFontBtn = $('toggleRashiFontBtn');
+  const scriptSquareBtn = $('scriptSquareBtn');
+  const scriptRashiBtn = $('scriptRashiBtn');
   const hebrewKeyboard = $('hebrewKeyboard');
 
   // ---------- Construction du sélecteur ----------
@@ -579,17 +602,17 @@
     toggleKeyboardBtn.classList.toggle('active');
   };
 
-  toggleRashiFontBtn.onclick = () => {
-    const on = document.body.classList.toggle('rashi-mode');
-    toggleRashiFontBtn.classList.toggle('active', on);
+  const setRashi = on => {
+    document.body.classList.toggle('rashi-mode', on);
+    scriptRashiBtn.classList.toggle('active', on);
+    scriptSquareBtn.classList.toggle('active', !on);
+    scriptRashiBtn.setAttribute('aria-pressed', on);
+    scriptSquareBtn.setAttribute('aria-pressed', !on);
     try { localStorage.setItem('dicoRachi.rashi', on ? '1' : '0'); } catch {}
   };
-  try {
-    if (localStorage.getItem('dicoRachi.rashi') === '1') {
-      document.body.classList.add('rashi-mode');
-      toggleRashiFontBtn.classList.add('active');
-    }
-  } catch {}
+  scriptSquareBtn.onclick = () => setRashi(false);
+  scriptRashiBtn.onclick = () => setRashi(true);
+  try { setRashi(localStorage.getItem('dicoRachi.rashi') === '1'); } catch {}
 
   // ---------- Événements ----------
   let debounce;
