@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dico-Rachi — Otzar La'azei Rashi</title>
+  <meta name="description" content="Dictionnaire des la'azim (mots en ancien français) de Rachi sur le Tanakh et le Talmud, d'après Otzar La'azei Rashi (Sefaria).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700&family=Noto+Rashi+Hebrew:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f6f0;
+      --card: #ffffff;
+      --primary: #1e3a8a;
+      --accent: #b45309;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --hl: #fde68a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    .container { max-width: 900px; margin: 0 auto; }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+      padding: 25px;
+      background: var(--card);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+
+    header h1 { color: var(--primary); font-size: 2rem; margin-bottom: 8px; }
+    header h1 .he { font-family: "Frank Ruhl Libre", "Times New Roman", serif; }
+    header p { color: var(--muted); font-size: 0.95rem; }
+
+    .controls {
+      background: var(--card);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      position: sticky;
+      top: 8px;
+      z-index: 5;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+
+    .top-bar { display: flex; gap: 12px; flex-wrap: wrap; }
+
+    select, input[type="search"] {
+      padding: 12px 15px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #fff;
+      color: var(--text);
+    }
+
+    select { min-width: 220px; font-weight: 500; }
+    input[type="search"] { flex: 1; min-width: 220px; }
+    select:focus, input[type="search"]:focus { border-color: var(--primary); }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .toolbar .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      padding: 8px 14px;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text);
+      transition: background 0.2s, color 0.2s;
+    }
+    button:hover { background: #e5e7eb; }
+    button.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .hebrew-keyboard {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      direction: rtl;
+    }
+    .hebrew-keyboard.open { display: flex; }
+
+    .key-btn {
+      font-family: "Frank Ruhl Libre", "Times New Roman", serif;
+      font-size: 1.25rem;
+      padding: 4px 12px;
+      min-width: 40px;
+      background: #f3f4f6;
+    }
+
+    .stats { font-size: 0.9rem; color: var(--muted); }
+
+    .results { display: flex; flex-direction: column; gap: 14px; }
+
+    .entry-card {
+      background: var(--card);
+      padding: 16px 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-right: 5px solid var(--primary);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    }
+
+    .entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #f3f4f6;
+      padding-bottom: 8px;
+      font-size: 0.85rem;
+    }
+
+    .entry-num {
+      font-weight: 600;
+      color: var(--accent);
+      background: #fef3c7;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .entry-book { color: var(--muted); margin-inline-start: 6px; }
+
+    .entry-ref {
+      font-family: "Frank Ruhl Libre", "Times New Roman", serif;
+      font-size: 1rem;
+      direction: rtl;
+      color: var(--muted);
+    }
+
+    .entry-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .entry-link:hover { text-decoration: underline; }
+
+    .entry-body {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 18px;
+      align-items: baseline;
+    }
+
+    .heb {
+      font-family: "Frank Ruhl Libre", "David", "Times New Roman", serif;
+      direction: rtl;
+      text-align: right;
+    }
+    body.rashi-mode .heb { font-family: "Noto Rashi Hebrew", "Frank Ruhl Libre", serif; }
+
+    .dibour { font-size: 1.6rem; font-weight: 700; grid-column: 1 / -1; }
+    .laaz-he { font-size: 1.25rem; }
+    .laaz-fr {
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 1px 8px;
+      border-radius: 4px;
+      direction: ltr;
+      justify-self: start;
+      font-style: italic;
+    }
+    .sens { font-size: 1.2rem; grid-column: 1 / -1; }
+    .sens::before { content: "פירוש: "; color: var(--muted); font-weight: 400; font-size: 0.95rem; }
+    .notes { font-size: 0.95rem; color: var(--muted); grid-column: 1 / -1; }
+    .raw { font-size: 1.25rem; grid-column: 1 / -1; }
+
+    mark { background: var(--hl); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+    .loader {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+    .more-btn { align-self: center; margin: 10px 0; padding: 10px 22px; }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--primary); }
+
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      header { padding: 16px; }
+      header h1 { font-size: 1.5rem; }
+      .controls { padding: 14px; position: static; }
+      select, input[type="search"] { width: 100%; min-width: 0; }
+      .entry-body { grid-template-columns: 1fr; }
+      .laaz-fr { justify-self: end; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Dico-Rachi <span class="he">(אוצר לעזי רש"י)</span></h1>
+    <p>Dictionnaire des mots en ancien français (la'azim) employés par Rachi — données de l'API Sefaria</p>
+  </header>
+
+  <div class="controls">
+    <div class="top-bar">
+      <select id="bookSelect" aria-label="Livre"></select>
+      <input type="search" id="searchInput" autocomplete="off"
+             placeholder="Rechercher : mot hébreu, vieux français, référence…" aria-label="Recherche">
+    </div>
+
+    <div class="toolbar">
+      <div class="btns">
+        <button id="toggleKeyboardBtn" type="button">⌨️ Clavier hébreu</button>
+        <button id="toggleRashiFontBtn" type="button">📜 Écriture Rachi</button>
+      </div>
+      <span class="stats" id="statsText" aria-live="polite">Chargement…</span>
+    </div>
+
+    <div class="hebrew-keyboard" id="hebrewKeyboard"></div>
+  </div>
+
+  <div id="resultsContainer" class="results">
+    <div class="loader">Chargement des gloses depuis Sefaria…</div>
+  </div>
+
+  <footer>
+    Données : <a href="https://www.sefaria.org/Otzar_La'azei_Rashi" target="_blank" rel="noopener">Otzar La'azei Rashi</a>
+    (Moshé Catane) sur Sefaria.
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const API = 'https://www.sefaria.org/api/texts/';
+  const ROOT = "Otzar La'azei Rashi";
+  const PAGE_SIZE = 50;
+  const ALL = '__ALL__';
+
+  // Livres disponibles dans Otzar La'azei Rashi (titres Sefaria → libellé FR)
+  const BOOKS = {
+    'Houmach (Torah)': [
+      ['Tanakh', 'Genesis', 'Bereshit (Genèse)'],
+      ['Tanakh', 'Exodus', 'Chemot (Exode)'],
+      ['Tanakh', 'Leviticus', 'Vayikra (Lévitique)'],
+      ['Tanakh', 'Numbers', 'Bamidbar (Nombres)'],
+      ['Tanakh', 'Deuteronomy', 'Devarim (Deutéronome)'],
+    ],
+    "Nevi'im (Prophètes)": [
+      ['Tanakh', 'Joshua', 'Yehochoua'], ['Tanakh', 'Judges', 'Choftim'],
+      ['Tanakh', 'I Samuel', 'Chemouel I'], ['Tanakh', 'II Samuel', 'Chemouel II'],
+      ['Tanakh', 'I Kings', 'Melakhim I'], ['Tanakh', 'II Kings', 'Melakhim II'],
+      ['Tanakh', 'Isaiah', 'Yechaya'], ['Tanakh', 'Jeremiah', 'Yirmeyahou'],
+      ['Tanakh', 'Ezekiel', "Yehezkel"], ['Tanakh', 'Hosea', 'Hochéa'],
+      ['Tanakh', 'Joel', 'Yoël'], ['Tanakh', 'Amos', 'Amos'],
+      ['Tanakh', 'Obadiah', 'Ovadia'], ['Tanakh', 'Jonah', 'Yona'],
+      ['Tanakh', 'Micah', 'Mikha'], ['Tanakh', 'Nahum', 'Nahoum'],
+      ['Tanakh', 'Habakkuk', 'Havakouk'], ['Tanakh', 'Zephaniah', 'Tsefania'],
+      ['Tanakh', 'Zechariah', 'Zekharia'], ['Tanakh', 'Malachi', 'Malakhi'],
+    ],
+    'Ketouvim (Hagiographes)': [
+      ['Tanakh', 'Psalms', 'Tehilim'], ['Tanakh', 'Proverbs', 'Michlé'],
+      ['Tanakh', 'Job', 'Iyov'], ['Tanakh', 'Song of Songs', 'Chir Hachirim'],
+      ['Tanakh', 'Ruth', 'Ruth'], ['Tanakh', 'Lamentations', 'Eikha'],
+      ['Tanakh', 'Ecclesiastes', 'Kohélet'], ['Tanakh', 'Esther', 'Esther'],
+      ['Tanakh', 'Daniel', 'Daniel'], ['Tanakh', 'Ezra', 'Ezra'],
+      ['Tanakh', 'Nehemiah', 'Nehémie'], ['Tanakh', 'I Chronicles', 'Divré Hayamim I'],
+      ['Tanakh', 'II Chronicles', 'Divré Hayamim II'],
+    ],
+    'Talmud Bavli': [
+      ['Talmud', 'Berakhot', 'Berakhot'], ['Talmud', 'Shabbat', 'Chabbat'],
+      ['Talmud', 'Eruvin', 'Erouvin'], ['Talmud', 'Pesachim', "Pessa'him"],
+      ['Talmud', 'Rosh Hashanah', 'Roch Hachana'], ['Talmud', 'Yoma', 'Yoma'],
+      ['Talmud', 'Sukkah', 'Souka'], ['Talmud', 'Beitzah', 'Beitsa'],
+      ['Talmud', 'Taanit', 'Taanit'], ['Talmud', 'Megillah', 'Méguila'],
+      ['Talmud', 'Moed Katan', 'Moëd Katan'], ['Talmud', 'Chagigah', "'Haguiga"],
+      ['Talmud', 'Yevamot', 'Yevamot'], ['Talmud', 'Ketubot', 'Ketoubot'],
+      ['Talmud', 'Nedarim', 'Nedarim'], ['Talmud', 'Nazir', 'Nazir'],
+      ['Talmud', 'Sotah', 'Sota'], ['Talmud', 'Gittin', 'Guittin'],
+      ['Talmud', 'Kiddushin', 'Kiddouchin'], ['Talmud', 'Bava Kamma', 'Bava Kama'],
+      ['Talmud', 'Bava Metzia', 'Bava Metsia'], ['Talmud', 'Bava Batra', 'Bava Batra'],
+      ['Talmud', 'Sanhedrin', 'Sanhédrin'], ['Talmud', 'Makkot', 'Makot'],
+      ['Talmud', 'Shevuot', 'Chevouot'], ['Talmud', 'Avodah Zarah', 'Avoda Zara'],
+      ['Talmud', 'Horayot', 'Horayot'], ['Talmud', 'Zevachim', "Zeva'him"],
+      ['Talmud', 'Menachot', "Mena'hot"], ['Talmud', 'Chullin', "'Houlin"],
+      ['Talmud', 'Bekhorot', 'Bekhorot'], ['Talmud', 'Arakhin', 'Arakhin'],
+      ['Talmud', 'Temurah', 'Temoura'], ['Talmud', 'Keritot', 'Keritot'],
+      ['Talmud', 'Meilah', 'Meïla'], ['Talmud', 'Niddah', 'Nida'],
+    ],
+  };
+
+  const bookList = [];   // { ref, label }
+  const labelOf = {};
+
+  const $ = id => document.getElementById(id);
+  const bookSelect = $('bookSelect');
+  const searchInput = $('searchInput');
+  const resultsContainer = $('resultsContainer');
+  const statsText = $('statsText');
+  const toggleKeyboardBtn = $('toggleKeyboardBtn');
+  const toggleRashiFontBtn = $('toggleRashiFontBtn');
+  const hebrewKeyboard = $('hebrewKeyboard');
+
+  // ---------- Construction du sélecteur ----------
+  const allOpt = new Option('🔎 Tous les livres (recherche globale)', ALL);
+  bookSelect.add(allOpt);
+  for (const [group, books] of Object.entries(BOOKS)) {
+    const og = document.createElement('optgroup');
+    og.label = group;
+    for (const [section, title, label] of books) {
+      const ref = `${ROOT}, ${section}, ${title}`;
+      bookList.push({ ref, label });
+      labelOf[ref] = label;
+      og.appendChild(new Option(label, ref));
+    }
+    bookSelect.appendChild(og);
+  }
+
+  // ---------- Utilitaires texte ----------
+  const escapeHtml = s => String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const stripHtml = html => {
+    const d = document.createElement('div');
+    d.innerHTML = html.replace(/<br\s*\/?>/gi, '\n');
+    return (d.textContent || '').trim();
+  };
+
+  // Normalisation pour la recherche : sans nikoud/teamim, sans accents latins,
+  // guillemets hébreux unifiés, minuscules.
+  const normChar = c => c
+    .normalize('NFD')
+    .replace(/[̀-֑ͯ-ׇ]/g, '')
+    .replace(/[״“”]/g, '"')
+    .replace(/[׳‘’`]/g, "'")
+    .toLowerCase();
+
+  const normalize = s => normChar(String(s));
+
+  // Surligne la requête dans un texte brut (renvoie du HTML échappé).
+  function highlight(text, q) {
+    if (!text) return '';
+    if (!q) return escapeHtml(text);
+    // On construit le texte normalisé caractère par caractère en gardant
+    // la correspondance avec les positions d'origine.
+    const chars = Array.from(text);
+    let norm = '';
+    const map = [];
+    chars.forEach((c, i) => {
+      const n = normChar(c);
+      for (let k = 0; k < n.length; k++) { norm += n[k]; map.push(i); }
+    });
+    let out = '', last = 0, from = 0, idx;
+    while (q && (idx = norm.indexOf(q, from)) !== -1) {
+      const start = map[idx];
+      const end = map[idx + q.length - 1] + 1;
+      out += escapeHtml(chars.slice(last, start).join(''));
+      out += '<mark>' + escapeHtml(chars.slice(start, end).join('')) + '</mark>';
+      last = end;
+      from = idx + q.length;
+    }
+    return out + escapeHtml(chars.slice(last).join(''));
+  }
+
+  // ---------- Analyse d'une entrée ----------
+  // Format Sefaria : "3001 / (בראשית א,ב) / <b>תהו</b><br>אישטורדישו"ן / estordison / <b>sens</b><br><small>notes</small>"
+  function parseEntry(raw, index, bookRef) {
+    const lines = raw.split(/<br\s*\/?>/i).map(stripHtml);
+    const head = lines[0].split(' / ').map(s => s.trim());
+    const e = { index, bookRef, raw };
+
+    if (head.length >= 3 && lines.length >= 2) {
+      e.num = head[0];
+      e.ref = head[1].replace(/^\(|\)$/g, '');
+      e.dibour = head.slice(2).join(' / ');
+      const mid = lines[1].split(' / ').map(s => s.trim());
+      e.laazHe = mid[0] || '';
+      e.laazFr = mid[1] || '';
+      e.sens = mid.slice(2).join(' / ');
+      e.notes = lines.slice(2).join(' ').trim();
+    } else {
+      e.plain = stripHtml(raw);
+    }
+    e.search = normalize([e.num, e.ref, e.dibour, e.laazHe, e.laazFr, e.sens, e.notes, e.plain]
+      .filter(Boolean).join(' | '));
+    return e;
+  }
+
+  // ---------- Chargement (avec cache) ----------
+  const cache = new Map();
+
+  async function fetchBook(ref) {
+    if (cache.has(ref)) return cache.get(ref);
+    const p = (async () => {
+      const url = API + encodeURIComponent(ref.replace(/ /g, '_')) + '?context=0&pad=0';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      const flat = [];
+      (function walk(x) {
+        if (typeof x === 'string') { if (x.trim()) flat.push(x); }
+        else if (Array.isArray(x)) x.forEach(walk);
+      })(data.he);
+      return flat.map((raw, i) => parseEntry(raw, i + 1, ref));
+    })();
+    cache.set(ref, p);
+    p.catch(() => cache.delete(ref));
+    return p;
+  }
+
+  async function fetchAll(onProgress) {
+    const out = new Array(bookList.length);
+    let done = 0, next = 0;
+    const worker = async () => {
+      while (next < bookList.length) {
+        const i = next++;
+        try { out[i] = await fetchBook(bookList[i].ref); }
+        catch { out[i] = []; }
+        onProgress(++done, bookList.length);
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    return out.flat();
+  }
+
+  // ---------- État & rendu ----------
+  let currentEntries = [];
+  let filtered = [];
+  let shown = 0;
+  let loadToken = 0;
+
+  async function loadBook(ref) {
+    const token = ++loadToken;
+    resultsContainer.innerHTML = '<div class="loader">Chargement des entrées depuis Sefaria…</div>';
+    statsText.textContent = 'Connexion à Sefaria…';
+    try {
+      const entries = ref === ALL
+        ? await fetchAll((d, t) => {
+            if (token === loadToken) statsText.textContent = `Chargement ${d}/${t} livres…`;
+          })
+        : await fetchBook(ref);
+      if (token !== loadToken) return; // un autre livre a été choisi entre-temps
+      currentEntries = entries;
+      filterEntries();
+    } catch (err) {
+      if (token !== loadToken) return;
+      console.error(err);
+      currentEntries = [];
+      resultsContainer.innerHTML = '<div class="loader">Erreur lors du chargement depuis Sefaria. Vérifiez votre connexion puis réessayez.</div>';
+      statsText.textContent = 'Erreur';
+    }
+  }
+
+  function sefariaUrl(e) {
+    return 'https://www.sefaria.org/' + encodeURIComponent(e.bookRef.replace(/ /g, '_')) + '.' + e.index + '?lang=he';
+  }
+
+  function renderEntry(e, q) {
+    const showBook = bookSelect.value === ALL;
+    const head = `
+      <div class="entry-header">
+        <div>
+          <span class="entry-num">#${escapeHtml(e.num || e.index)}</span>
+          ${showBook ? `<span class="entry-book">${escapeHtml(labelOf[e.bookRef] || '')}</span>` : ''}
+        </div>
+        ${e.ref ? `<span class="entry-ref">${highlight(e.ref, q)}</span>` : ''}
+        <a class="entry-link" href="${sefariaUrl(e)}" target="_blank" rel="noopener">Sefaria ↗</a>
+      </div>`;
+
+    const body = e.plain !== undefined
+      ? `<div class="heb raw">${highlight(e.plain, q)}</div>`
+      : `
+        <div class="heb dibour">${highlight(e.dibour, q)}</div>
+        <div class="heb laaz-he">${highlight(e.laazHe, q)}</div>
+        ${e.laazFr ? `<div class="laaz-fr" lang="fro">${highlight(e.laazFr, q)}</div>` : '<div></div>'}
+        ${e.sens ? `<div class="heb sens">${highlight(e.sens, q)}</div>` : ''}
+        ${e.notes ? `<div class="heb notes">${highlight(e.notes, q)}</div>` : ''}`;
+
+    return `<article class="entry-card">${head}<div class="entry-body">${body}</div></article>`;
+  }
+
+  function renderMore() {
+    const q = normalize(searchInput.value.trim());
+    const slice = filtered.slice(shown, shown + PAGE_SIZE);
+    shown += slice.length;
+    const oldBtn = resultsContainer.querySelector('.more-btn');
+    if (oldBtn) oldBtn.remove();
+    resultsContainer.insertAdjacentHTML('beforeend', slice.map(e => renderEntry(e, q)).join(''));
+    if (shown < filtered.length) {
+      const btn = document.createElement('button');
+      btn.className = 'more-btn';
+      btn.type = 'button';
+      btn.textContent = `Afficher plus (${filtered.length - shown} restantes)`;
+      btn.onclick = renderMore;
+      resultsContainer.appendChild(btn);
+    }
+  }
+
+  function filterEntries() {
+    const q = normalize(searchInput.value.trim());
+    filtered = q ? currentEntries.filter(e => e.search.includes(q)) : currentEntries;
+    statsText.textContent = q
+      ? `${filtered.length} résultat(s) sur ${currentEntries.length}`
+      : `${currentEntries.length} entrée(s)`;
+    resultsContainer.innerHTML = '';
+    shown = 0;
+    if (filtered.length === 0) {
+      resultsContainer.innerHTML = '<div class="loader">Aucun résultat pour cette recherche.</div>';
+      return;
+    }
+    renderMore();
+    saveState();
+  }
+
+  // ---------- État dans l'URL (#livre|recherche) ----------
+  function saveState() {
+    const h = '#' + encodeURIComponent(bookSelect.value) + '|' + encodeURIComponent(searchInput.value);
+    if (location.hash !== h) history.replaceState(null, '', h);
+  }
+  function readState() {
+    if (!location.hash) return;
+    const [b, q = ''] = location.hash.slice(1).split('|').map(decodeURIComponent);
+    if ([...bookSelect.options].some(o => o.value === b)) bookSelect.value = b;
+    searchInput.value = q;
+  }
+
+  // ---------- Clavier hébreu ----------
+  const hebrewLetters = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ך','ל','מ','ם',
+                         'נ','ן','ס','ע','פ','ף','צ','ץ','ק','ר','ש','ת','"',"'"];
+  const addKey = (label, fn, title) => {
+    const btn = document.createElement('button');
+    btn.className = 'key-btn';
+    btn.type = 'button';
+    btn.textContent = label;
+    if (title) btn.title = title;
+    btn.onclick = () => { fn(); searchInput.focus(); filterEntries(); };
+    hebrewKeyboard.appendChild(btn);
+  };
+  hebrewLetters.forEach(l => addKey(l, () => { searchInput.value += l; }));
+  addKey('␣', () => { searchInput.value += ' '; }, 'Espace');
+  addKey('⌫', () => { searchInput.value = searchInput.value.slice(0, -1); }, 'Effacer');
+
+  toggleKeyboardBtn.onclick = () => {
+    hebrewKeyboard.classList.toggle('open');
+    toggleKeyboardBtn.classList.toggle('active');
+  };
+
+  toggleRashiFontBtn.onclick = () => {
+    const on = document.body.classList.toggle('rashi-mode');
+    toggleRashiFontBtn.classList.toggle('active', on);
+    try { localStorage.setItem('dicoRachi.rashi', on ? '1' : '0'); } catch {}
+  };
+  try {
+    if (localStorage.getItem('dicoRachi.rashi') === '1') {
+      document.body.classList.add('rashi-mode');
+      toggleRashiFontBtn.classList.add('active');
+    }
+  } catch {}
+
+  // ---------- Événements ----------
+  let debounce;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(debounce);
+    debounce = setTimeout(filterEntries, 150);
+  });
+  bookSelect.addEventListener('change', () => loadBook(bookSelect.value));
+
+  readState();
+  if (bookSelect.value === ALL && !location.hash) bookSelect.selectedIndex = 1; // Bereshit par défaut
+  loadBook(bookSelect.value);
+})();
+</script>
+
+</body>
+</html>
