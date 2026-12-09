@@ -220,9 +220,16 @@
       border-radius: 4px;
     }
     .sens-fr::before { content: "Sens : "; color: var(--muted); font-size: 0.9rem; }
-    .sens-fr.pending { color: var(--muted); font-style: italic; }
-    .sens-fr .auto { color: var(--muted); font-size: 0.75rem; margin-left: 6px; }
-    .sens-fr.failed { display: none; }
+    .notes-fr {
+      grid-column: 1 / -1;
+      font-size: 0.9rem;
+      color: var(--muted);
+      padding: 0 10px;
+    }
+    .notes-fr::before { content: "Note : "; }
+    .tr-fr.pending { color: var(--muted); font-style: italic; }
+    .tr-fr .auto { color: var(--muted); font-size: 0.75rem; margin-left: 6px; }
+    .tr-fr.failed { display: none; }
     .notes { font-size: 0.95rem; color: var(--muted); grid-column: 1 / -1; }
     .raw { font-size: 1.25rem; grid-column: 1 / -1; }
 
@@ -584,7 +591,8 @@
         ${e.laazFr ? `<div class="laaz-fr" lang="fro">${highlight(e.laazFr, q)}</div>` : '<div></div>'}
         ${e.sens ? `<div class="heb sens">${highlight(e.sens, q)}</div>` : ''}
         ${e.sens ? frHtml(e.sens) : ''}
-        ${e.notes ? `<div class="heb notes">${highlight(e.notes, q)}</div>` : ''}`;
+        ${e.notes ? `<div class="heb notes">${highlight(e.notes, q)}</div>` : ''}
+        ${e.notes ? frHtml(e.notes, 'notes-fr') : ''}`;
 
     return `<article class="entry-card">${head}<div class="entry-body">${body}</div></article>`;
   }
@@ -597,11 +605,11 @@
   const trFailed = new Set();
   const trInFlight = new Set();
 
-  function frHtml(he) {
+  function frHtml(he, cls = 'sens-fr') {
     const key = escapeHtml(he);
-    if (trCache[he]) return `<div class="sens-fr" data-he="${key}">${escapeHtml(trCache[he])}<span class="auto">(trad. auto)</span></div>`;
+    if (trCache[he]) return `<div class="tr-fr ${cls}" data-he="${key}">${escapeHtml(trCache[he])}<span class="auto">(trad. auto)</span></div>`;
     if (trFailed.has(he)) return '';
-    return `<div class="sens-fr pending" data-he="${key}">traduction…</div>`;
+    return `<div class="tr-fr ${cls} pending" data-he="${key}">traduction…</div>`;
   }
 
   // Google Translate (point d'accès public), plusieurs lignes par requête.
@@ -629,7 +637,7 @@
   }
 
   function applyTranslation(he, fr) {
-    document.querySelectorAll('.sens-fr').forEach(el => {
+    document.querySelectorAll('.tr-fr').forEach(el => {
       if (el.dataset.he !== he) return;
       if (fr) {
         el.classList.remove('pending');
@@ -641,7 +649,7 @@
   }
 
   async function translatePending() {
-    const todo = [...new Set([...document.querySelectorAll('.sens-fr.pending')].map(el => el.dataset.he))]
+    const todo = [...new Set([...document.querySelectorAll('.tr-fr.pending')].map(el => el.dataset.he))]
       .filter(he => !trInFlight.has(he));
     if (!todo.length) return;
     todo.forEach(he => trInFlight.add(he));
