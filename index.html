@@ -243,6 +243,19 @@
     }
     .sugg-chip.he { font-family: "Frank Ruhl Libre", serif; font-size: 1.15rem; }
     .sugg-chip small { color: var(--muted); font-size: 0.75rem; margin-inline-start: 4px; }
+    .no-laaz {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 22px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .no-laaz-title { color: var(--text); font-weight: 600; font-size: 1.05rem; }
+    .no-laaz-title span { font-family: "Frank Ruhl Libre", serif; font-size: 1.2rem; }
+    .no-laaz-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
     .more-btn { align-self: center; margin: 10px 0; padding: 10px 22px; }
 
     footer {
@@ -679,9 +692,22 @@
     shown = 0;
     saveState();
     if (filtered.length === 0) {
-      resultsContainer.innerHTML = nSugg
-        ? '<div class="loader">Aucun résultat exact — essayez un des mots proches ci-dessus.</div>'
-        : '<div class="loader">Aucun résultat pour cette recherche.</div>';
+      const isHe = /[\u0590-\u05FF]/.test(raw);
+      const sefariaSearch = 'https://www.sefaria.org/search?q=' + encodeURIComponent(raw) + '&tab=text';
+      const inAll = bookSelect.value === ALL;
+      resultsContainer.innerHTML = `
+        <div class="no-laaz">
+          <p class="no-laaz-title">Pas de la'az de Rachi pour « <span ${isHe ? 'dir="rtl"' : ''}>${escapeHtml(raw)}</span> »${inAll ? '' : ' dans ce livre'}.</p>
+          <p>Ce dictionnaire ne contient que les mots que Rachi traduit en vieux français (בלע"ז).
+             Le mot peut figurer dans le texte ou être expliqué par Rachi autrement (hébreu, araméen…).</p>
+          ${nSugg ? '<p>Voir aussi les mots proches ci-dessus.</p>' : ''}
+          <div class="no-laaz-actions">
+            ${inAll ? '' : '<button type="button" id="searchAllBtn">🔎 Chercher dans tous les livres</button>'}
+            <a class="entry-link" href="${sefariaSearch}" target="_blank" rel="noopener">Voir ce mot et son Rachi sur Sefaria ↗</a>
+          </div>
+        </div>`;
+      const allBtn = document.getElementById('searchAllBtn');
+      if (allBtn) allBtn.onclick = () => { bookSelect.value = ALL; loadBook(ALL); };
       return;
     }
     renderMore();
