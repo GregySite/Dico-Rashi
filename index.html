@@ -210,6 +210,19 @@
     }
     .sens { font-size: 1.2rem; grid-column: 1 / -1; }
     .sens::before { content: "פירוש: "; color: var(--muted); font-weight: 400; font-size: 0.95rem; }
+    .sens-fr {
+      grid-column: 1 / -1;
+      font-size: 1.05rem;
+      color: var(--text);
+      background: #f8fafc;
+      border-left: 3px solid var(--accent);
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+    .sens-fr::before { content: "Sens : "; color: var(--muted); font-size: 0.9rem; }
+    .sens-fr.pending { color: var(--muted); font-style: italic; }
+    .sens-fr .auto { color: var(--muted); font-size: 0.75rem; margin-left: 6px; }
+    .sens-fr.failed { display: none; }
     .notes { font-size: 0.95rem; color: var(--muted); grid-column: 1 / -1; }
     .raw { font-size: 1.25rem; grid-column: 1 / -1; }
 
@@ -570,9 +583,88 @@
         <div class="heb laaz-he">${highlight(e.laazHe, q)}</div>
         ${e.laazFr ? `<div class="laaz-fr" lang="fro">${highlight(e.laazFr, q)}</div>` : '<div></div>'}
         ${e.sens ? `<div class="heb sens">${highlight(e.sens, q)}</div>` : ''}
+        ${e.sens ? frHtml(e.sens) : ''}
         ${e.notes ? `<div class="heb notes">${highlight(e.notes, q)}</div>` : ''}`;
 
     return `<article class="entry-card">${head}<div class="entry-body">${body}</div></article>`;
+  }
+
+  // ---------- Traduction française du sens (automatique, avec cache) ----------
+  const TR_KEY = 'dicoRachi.trFr.v1';
+  let trCache = {};
+  try { trCache = JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch {}
+  const saveTr = () => { try { localStorage.setItem(TR_KEY, JSON.stringify(trCache)); } catch {} };
+  const trFailed = new Set();
+  const trInFlight = new Set();
+
+  function frHtml(he) {
+    const key = escapeHtml(he);
+    if (trCache[he]) return `<div class="sens-fr" data-he="${key}">${escapeHtml(trCache[he])}<span class="auto">(trad. auto)</span></div>`;
+    if (trFailed.has(he)) return '';
+    return `<div class="sens-fr pending" data-he="${key}">traduction…</div>`;
+  }
+
+  // Google Translate (point d'accès public), plusieurs lignes par requête.
+  async function translateBatchGoogle(lines) {
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=iw&tl=fr&dt=t&q='
+      + encodeURIComponent(lines.join('\n'));
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const text = (data[0] || []).map(seg => seg[0] || '').join('');
+    const out = text.split('\n').map(t => t.trim());
+    if (out.length !== lines.length) throw new Error('découpage incohérent');
+    return out;
+  }
+
+  // Secours : MyMemory, une ligne par requête.
+  async function translateOneMyMemory(line) {
+    const url = 'https://api.mymemory.translated.net/get?langpair=he|fr&q=' + encodeURIComponent(line);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const t = data && data.responseData && data.responseData.translatedText;
+    if (!t || data.responseStatus !== 200) throw new Error('MyMemory');
+    return t;
+  }
+
+  function applyTranslation(he, fr) {
+    document.querySelectorAll('.sens-fr').forEach(el => {
+      if (el.dataset.he !== he) return;
+      if (fr) {
+        el.classList.remove('pending');
+        el.innerHTML = escapeHtml(fr) + '<span class="auto">(trad. auto)</span>';
+      } else {
+        el.classList.add('failed');
+      }
+    });
+  }
+
+  async function translatePending() {
+    const todo = [...new Set([...document.querySelectorAll('.sens-fr.pending')].map(el => el.dataset.he))]
+      .filter(he => !trInFlight.has(he));
+    if (!todo.length) return;
+    todo.forEach(he => trInFlight.add(he));
+    for (let i = 0; i < todo.length; i += 20) {
+      const batch = todo.slice(i, i + 20);
+      let results;
+      try {
+        results = await translateBatchGoogle(batch);
+      } catch {
+        results = [];
+        for (const he of batch) {
+          try { results.push(await translateOneMyMemory(he)); }
+          catch { results.push(''); }
+        }
+      }
+      batch.forEach((he, k) => {
+        trInFlight.delete(he);
+        const fr = results[k];
+        if (fr) trCache[he] = fr; else trFailed.add(he);
+        applyTranslation(he, fr);
+      });
+      saveTr();
+    }
   }
 
   function renderMore() {
@@ -582,6 +674,7 @@
     const oldBtn = resultsContainer.querySelector('.more-btn');
     if (oldBtn) oldBtn.remove();
     resultsContainer.insertAdjacentHTML('beforeend', slice.map(e => renderEntry(e, q)).join(''));
+    translatePending();
     if (shown < filtered.length) {
       const btn = document.createElement('button');
       btn.className = 'more-btn';
